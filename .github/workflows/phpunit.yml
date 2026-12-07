@@ -5,7 +5,7 @@ name: PHPUnit
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [verify/1233-stream]
   workflow_dispatch:
 
 permissions:
@@ -65,7 +65,14 @@ jobs:
 
       - name: Run PHPUnit
         working-directory: apps/${{ env.APP_NAME }}
-        run: composer run test:unit
+        run: |
+          git show HEAD:lib/DeployActions/DockerActions.php > /tmp/after.php
+          git show HEAD:lib/DeployActions/DockerActions.php | sed '/^\s*\$error = \$jsonLine->errorDetail->message/,/^\s*}/d' > lib/DeployActions/DockerActions.php
+          if composer run test:unit -- --filter testPullImageReportsStreamErrorAfterHttpSuccess > /tmp/before.log 2>&1; then exit 1; fi
+          cat /tmp/before.log
+          grep -F 'pull denied' /tmp/before.log
+          cp /tmp/after.php lib/DeployActions/DockerActions.php
+          composer run test:unit
 
   phpunit-summary:
     permissions:
